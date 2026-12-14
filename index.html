@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<atem:parameter name="content"><!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>庫侖應力傳遞｜Coulomb Stress Transfer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#140f0d;color:#f3e9e2}
+header{padding:22px 18px 8px;max-width:1180px;margin:auto}h1{margin:0;font-size:clamp(24px,4vw,40px)}h1 span{color:#ff7a59}
+.sub{color:#c4a99c;line-height:1.6}.wrap{max-width:1180px;margin:auto;padding:12px 18px 30px;display:grid;grid-template-columns:340px 1fr;gap:16px}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}}
+.card{background:#211713;border:1px solid #453026;border-radius:16px;padding:16px;margin-bottom:16px}
+h2{font-size:17px;margin:0 0 12px;color:#ffb59d}label{display:block;font-size:13px;color:#d8bfae;margin:10px 0 4px}
+input,select{width:100%;padding:9px;border-radius:9px;border:1px solid #5a3d2e;background:#180f0c;color:#fff}
+input[type=range]{padding:0}button{background:#ff7a59;color:#2a0d05;border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;margin:4px 4px 4px 0}
+button.ghost{background:#3a261d;color:#ffe2d6}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+canvas{width:100%;height:auto;background:#120b09;border-radius:12px;border:1px solid #453026;touch-action:none}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}.kpi div{background:#180f0c;border-radius:12px;padding:12px}
+.kpi b{display:block;font-size:18px;color:#ffd166}.kpi small{color:#b99c8c}
+.note{font-size:13px;color:#c4a99c;line-height:1.65}.tag{display:inline-block;background:#46220f;color:#ffb59d;border-radius:20px;padding:2px 10px;font-size:12px}
+footer{max-width:1180px;margin:auto;padding:0 18px 34px;color:#a98a7a;font-size:13px;line-height:1.7}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#d8bfae}.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px}
+</style></head><body>
+<header><h1>⚡ 庫侖應力傳遞 <span>ΔCFS</span></h1>
+<p class="sub">有限斷層滑移斑塊在周圍造成的靜態應力變化，解析到接收斷層上得庫侖破裂應力變化 ΔCFS，並以 Dieterich 速率—狀態與 Omori 定律估計餘震速率變化。<span class="tag">簡化半空間模型 · 非預測工具</span></p></header>
+<div class="wrap">
+<section>
+<div class="card"><h2>震源斷層（示意參數）</h2>
+<label>斷層長度 L (km)</label><input id="L" type="range" min="5" max="80" step="1" value="30"><div class="note"><span id="Llab"></span></div>
+<label>平均滑移量 (m，左移為正)</label><input id="slip" type="range" min="-5" max="5" step="0.1" value="2"><div class="note"><span id="sliplab"></span></div>
+<div class="row"><div><label>剪切模數 μ (GPa)</label><input id="mu" type="number" value="30" step="1"></div>
+<div><label>波松比 ν</label><input id="nu" type="number" value="0.25" step="0.01" min="0" max="0.49"></div></div>
+<p class="note">模型：直立走滑斷層（地圖平面），滑移斑塊以兩端刃型差排（edge dislocation）等效，為 Okada 矩形差排之簡化二維近似；未含自由表面精確解、深度變化與孔隙流體擴散（教學模型）。</p></div>
+<div class="card"><h2>接收斷層與摩擦</h2>
+<label>接收斷層走向相對角 (°，0=與震源平行)</label><input id="rakeAng" type="range" min="-90" max="90" step="1" value="0"><div class="note"><span id="anglab"></span></div>
+<label>有效摩擦係數 μ′</label><input id="mup" type="range" min="0" max="0.8" step="0.05" value="0.4"><div class="note"><span id="muplab"></span></div>
+<p class="note">ΔCFS = Δτ + μ′·Δσ<sub>n</sub>（σ<sub>n</sub> 以張性／解夾為正）。ΔCFS&gt;0 表示較接近破裂（應力觸發），&lt;0 為應力影區。文獻常用 0.1 bar（10 kPa）作參考門檻，僅為經驗尺度。</p></div>
+<div class="card"><h2>餘震速率（Omori + Dieterich）</h2>
+<div class="row"><div><label>Omori K</label><input id="K" type="number" value="100" step="10"></div>
+<div><label>c (天)</label><input id="c" type="number" value="0.05" step="0.01"></div></div>
+<div class="row"><div><label>p 值</label><input id="p" type="number" value="1.1" step="0.05"></div>
+<div><label>Aσ (kPa)</label><input id="Asig" type="number" value="20" step="5"></div></div>
+<label>主震後時間 t (天)</label><input id="t" type="range" min="0" max="3" step="0.05" value="1"><div class="note">t = <span id="tlab"></span> 天（對數滑桿）</div>
+<div class="kpi" style="margin-top:10px">
+<div><small>探針 ΔCFS</small><b id="kCfs">—</b></div>
+<div><small>Δτ / Δσn</small><b id="kTau">—</b></div>
+<div><small>速率比 R/r</small><b id="kRate">—</b></div>
+<div><small>Omori 速率/天</small><b id="kOmori">—</b></div></div>
+<p class="note">速率比 R/r = exp(ΔCFS/(Aσ))（Dieterich 1994 簡化式）；Omori：n(t)=K/(c+t)<sup>p</sup>。點按地圖移動探針。</p></div>
+</section>
+<section>
+<div class="card"><h2>ΔCFS 分布圖（bar，地圖平面）</h2><canvas id="map" width="760" height="640"></canvas>
+<div class="legend"><span><i class="sw" style="background:#e63946"></i> ΔCFS &gt; 0 觸發瓣</span>
+<span><i class="sw" style="background:#457b9d"></i> ΔCFS &lt; 0 應力影</span>
+<span>━ 震源斷層</span><span>◎ 探針</span><span>色階飽和 ±2 bar（近斷層端點奇異，教學截斷）</span></div>
+<p class="note">經典四瓣圖樣：斷層兩端沿走向延伸區多為正 ΔCFS，斷層兩側中央多為應力影（接收斷層平行時）。改變接收角可見瓣形旋轉。</p></div>
+<div class="card"><h2>餘震速率隨時間（Omori 衰減 × 速率比）</h2><canvas id="omori" width="860" height="360"></canvas>
+<p class="note">灰線：背景 Omori 衰減 n(t)；橘線：乘上探針處速率比後（簡化假設速率比不隨時間回復，示意）。</p></div>
+</section></div>
+<footer>免責聲明：本網站為非營利教育用途，使用簡化二維差排近似（非完整 Okada 半空間解），參數為示意範例；ΔCFS 與餘震速率估計不構成地震預測、災害評估或避難建議。實際應力傳遞研究需三維滑移分布、接收斷層幾何與不確定性分析。</footer>
+<script>
+"use strict";
+var D2R=Math.PI/180;
+// Edge dislocation (line along z, Burgers bx,by) stress in infinite medium, Pa.
+// D = mu*b/(2*pi*(1-nu)); formulas per standard elasticity (x,y plane).
+function edgeStress(x,y,bx,by,mu,nu){
+  var r2=x*x+y*y; if(r2<1e-6)r2=1e-6;
+  var r4=r2*r2, c=mu/(2*Math.PI*(1-nu));
+  var sxx=0,syy=0,sxy=0;
+  if(bx){var D=c*bx;
+    sxx+=-D*y*(3*x*x+y*y)/r4;
+    syy+= D*y*(x*x-y*y)/r4;
+    sxy+= D*x*(x*x-y*y)/r4;}
+  if(by){var D2=c*by; // rotate bx formulas by 90 deg: (x,y)->(y,-x) symmetry
+    syy+=-D2*x*(3*y*y+x*x)/r4;
+    sxx+= D2*x*(y*y-x*x)/r4;
+    sxy+= D2*y*(y*y-x*x)/r4;}
+  return {sxx:sxx,syy:syy,sxy:sxy};
+}
+// Source: vertical strike-slip fault along y in [-L/2,L/2] at x=0, slip s along +y
+// on east side relative... equivalent dislocations at tips: by=+s at y=+L/2? sign
+// chosen so right-lateral slip gives classic lobes; uniform slip patch = tip pair.
+function stressAt(x,y,par){
+  var L=par.L, s=par.slip;
+  var a=edgeStress(x,y-L/2,0, s,par.mu,par.nu);
+  var b=edgeStress(x,y+L/2,0,-s,par.mu,par.nu);
+  return {sxx:a.sxx+b.sxx,syy:a.syy+b.syy,sxy:a.sxy+b.sxy};
+}
+function resolve(stress,angDeg){
+  // receiver fault strike direction unit vector s_hat rotated ang from +y axis toward +x
+  var a=angDeg*D2R;
+  var sx=Math.sin(a),sy=Math.cos(a);       // slip direction (along strike)
+  var nx=Math.cos(a),ny=-Math.sin(a);      // fault normal (perpendicular)
+  var txn=stress.sxx*nx+stress.sxy*ny;     // traction on plane
+  var tyn=stress.sxy*nx+stress.syy*ny;
+  var tau=sx*txn+sy*tyn;                   // shear in slip direction
+  var sign=nx*txn+ny*tyn;                  // normal, tensile positive
+  return {tau:tau,sign:sign};
+}
+function cfsAt(x,y,par){
+  var st=stressAt(x,y,par),r=resolve(st,par.ang||0);
+  var cfs=r.tau+(par.mup==null?0.4:par.mup)*r.sign;
+  return {cfs:cfs,tau:r.tau,sign:r.sign,stress:st};
+}
+function omoriRate(t,K,c,p){return K/Math.pow(c+t,p);}
+function omoriCumulative(t,K,c,p){
+  if(Math.abs(p-1)<1e-9)return K*Math.log((c+t)/c);
+  return K/(1-p)*(Math.pow(c+t,1-p)-Math.pow(c,1-p));
+}
+function rateRatio(cfsPa,AsigPa){return Math.exp(cfsPa/AsigPa);}
+var BAR=1e5;
+var state={probe:{x:18000,y:42000}};
+function $(id){return document.getElementById(id);}
+function fmt(x,d){if(!isFinite(x))return"∞";if(Math.abs(x)>=1000)return x.toExponential(2);return x.toFixed(d==null?2:d);}
+function params(){
+  return {L:parseFloat($("L").value)*1000,slip:parseFloat($("slip").value),
+    mu:(parseFloat($("mu").value)||30)*1e9,nu:Math.min(0.49,Math.max(0,parseFloat($("nu").value)||0.25)),
+    ang:parseFloat($("rakeAng").value),mup:parseFloat($("mup").value)};
+}
+function draw(){
+  var par=params();state.par=par;
+  $("Llab").textContent=$("L").value+" km";$("sliplab").textContent=$("slip").value+" m";
+  $("anglab").textContent=$("rakeAng").value+"°";$("muplab").textContent=$("mup").value;
+  var t=Math.pow(10,parseFloat($("t").value)-1); // 0.1 .. 100 d
+  $("tlab").textContent=fmt(t,2);
+  var probe=cfsAt(state.probe.x,state.probe.y,par);state.probeResult=probe;
+  var Asig=(parseFloat($("Asig").value)||20)*1000;
+  var rr=rateRatio(probe.cfs,Asig);
+  var K=parseFloat($("K").value)||100,c=Math.max(1e-4,parseFloat($("c").value)||0.05),p=parseFloat($("p").value)||1.1;
+  $("kCfs").textContent=fmt(probe.cfs/BAR,3)+" bar";
+  $("kTau").textContent=fmt(probe.tau/BAR,3)+" / "+fmt(probe.sign/BAR,3);
+  $("kRate").textContent=fmt(rr,2)+"×";
+  $("kOmori").textContent=fmt(omoriRate(t,K,c,p)*rr,2);
+  drawMap(par);drawOmori(K,c,p,rr,t);
+}
+function drawMap(par){
+  var cv=$("map");if(!cv||!cv.getContext)return;var g=cv.getContext("2d");if(!g)return;
+  var W=cv.width,H=cv.height,ext=60000; // +-60 km
+  var nx=95,ny=80,cw=W/nx,ch=H/ny;
+  for(var j=0;j<ny;j++)for(var i=0;i<nx;i++){
+    var x=-ext+2*ext*(i+0.5)/nx, y=ext-2*ext*(j+0.5)/ny;
+    var v=cfsAt(x,y,par).cfs/BAR;
+    var s=Math.max(-1,Math.min(1,v/2));
+    var col;
+    if(s>=0)col="rgb("+Math.round(60+195*s)+","+Math.round(45+30*(1-s))+","+Math.round(45+20*(1-s))+")";
+    else col="rgb("+Math.round(45+20*(1+s))+","+Math.round(70+40*(1+s))+","+Math.round(80+150*(-s))+")";
+    g.fillStyle=col;g.fillRect(i*cw,j*ch,cw+1,ch+1);
+  }
+  function X(x){return (x+ext)/(2*ext)*W;}function Y(y){return (ext-y)/(2*ext)*H;}
+  g.strokeStyle="rgba(255,255,255,.25)";g.fillStyle="#e8d5c8";g.font="11px sans-serif";
+  [-40,-20,0,20,40].forEach(function(km){g.beginPath();g.moveTo(X(km*1000),0);g.lineTo(X(km*1000),H);g.stroke();
+    g.beginPath();g.moveTo(0,Y(km*1000));g.lineTo(W,Y(km*1000));g.stroke();
+    g.fillText(km+"",X(km*1000)+3,H-5);g.fillText(km+"",4,Y(km*1000)-3);});
+  g.fillText("東 → (km)",W-70,16);g.fillText("北 ↑",8,16);
+  // fault
+  g.strokeStyle="#fff";g.lineWidth=5;g.beginPath();
+  g.moveTo(X(0),Y(par.L/2));g.lineTo(X(0),Y(-par.L/2));g.stroke();
+  g.lineWidth=2;g.strokeStyle="#ffd166";g.stroke();
+  // slip arrows
+  g.fillStyle="#fff";g.font="16px sans-serif";
+  if(par.slip>=0){g.fillText("↑",X(3000),Y(par.L/4));g.fillText("↓",X(-6500),Y(-par.L/4));}
+  else{g.fillText("↓",X(3000),Y(par.L/4));g.fillText("↑",X(-6500),Y(-par.L/4));}
+  // probe
+  g.strokeStyle="#ffd166";g.lineWidth=3;g.beginPath();
+  g.arc(X(state.probe.x),Y(state.probe.y),10,0,2*Math.PI);g.stroke();
+  g.beginPath();g.arc(X(state.probe.x),Y(state.probe.y),2.5,0,2*Math.PI);g.fillStyle="#ffd166";g.fill();
+}
+function drawOmori(K,c,p,rr,tNow){
+  var cv=$("omori");if(!cv||!cv.getContext)return;var g=cv.getContext("2d");if(!g)return;
+  var W=cv.width,H=cv.height;g.clearRect(0,0,W,H);
+  var lt0=-2,lt1=2.5; // log10 days
+  var vals=[];for(var i=0;i<=120;i++){var t=Math.pow(10,lt0+(lt1-lt0)*i/120);
+    vals.push(Math.log10(Math.max(1e-9,omoriRate(t,K,c,p)*Math.max(rr,1))));}
+  var ymax=Math.ceil(Math.max.apply(null,vals)),ymin=ymax-6;
+  g.strokeStyle="#5a3d2e";g.strokeRect(70,20,W-100,H-80);
+  g.fillStyle="#b99c8c";g.font="12px sans-serif";
+  for(var e=lt0;e<=lt1;e+=1){var x=70+(W-100)*(e-lt0)/(lt1-lt0);
+    g.fillText("10^"+e,x-12,H-38);}
+  g.fillText("主震後時間（天，對數）",W/2-70,H-14);
+  g.fillText("log10 速率/天",6,30);
+  function plot(mult,color){g.strokeStyle=color;g.lineWidth=2.5;g.beginPath();
+    for(var i=0;i<=160;i++){var t=Math.pow(10,lt0+(lt1-lt0)*i/160);
+      var yv=Math.log10(Math.max(1e-9,omoriRate(t,K,c,p)*mult));
+      var x=70+(W-100)*(Math.log10(t)-lt0)/(lt1-lt0);
+      var y=20+(H-80)*(ymax-yv)/(ymax-ymin);
+      i?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();}
+  plot(1,"#9a8a80");plot(rr,"#ff7a59");
+  var xn=70+(W-100)*(Math.log10(tNow)-lt0)/(lt1-lt0);
+  g.strokeStyle="#ffd166";g.setLineDash([5,5]);g.beginPath();g.moveTo(xn,20);g.lineTo(xn,H-60);g.stroke();g.setLineDash([]);
+  g.fillStyle="#9a8a80";g.fillText("背景 Omori",W-190,40);
+  g.fillStyle="#ff7a59";g.fillText("× 速率比 "+fmt(rr,2),W-190,58);
+}
+["L","slip","mu","nu","rakeAng","mup","K","c","p","Asig","t"].forEach(function(id){
+  $(id).addEventListener("input",draw);});
+var mapEl=$("map");
+if(mapEl&&mapEl.addEventListener)mapEl.addEventListener("pointerdown",function(ev){
+  var r=mapEl.getBoundingClientRect();if(!r.width)return;
+  var fx=(ev.clientX-r.left)/r.width,fy=(ev.clientY-r.top)/r.height;
+  state.probe.x=(fx*2-1)*60000;state.probe.y=(1-fy*2)*60000;draw();
+});
+draw();
+window.__app={edgeStress:edgeStress,stressAt:stressAt,resolve:resolve,cfsAt:cfsAt,
+  omoriRate:omoriRate,omoriCumulative:omoriCumulative,rateRatio:rateRatio,state:state,BAR:BAR};
+</script></body></html>
+</atem:parameter>
+<atem:parameter name="path">~/workspace/sites-451/coulomb-stress-transfer/index.html</atem:parameter>
+</atem:invoke>
+</atem:function_calls>
